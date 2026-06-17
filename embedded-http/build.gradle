@@ -1,0 +1,27 @@
+plugins {
+    id 'java-library'
+    id 'maven-publish'
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(25)
+
+dependencies {
+    api 'org.eclipse.jetty:jetty-server:12.0.9'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+publishing {
+    publications {
+        maven(MavenPublication) {
+            from components.java
+            artifactId = 'codemc-embedded-http'
+            groupId = 'dev.codemc'
+        }
+    }
+    repositories {
+        mavenLocal()
+    }
+}

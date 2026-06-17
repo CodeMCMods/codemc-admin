@@ -1,0 +1,7 @@
+# CodeMC Admin — localhost dashboard host
+# Copy to config/codemc-admin/admin.toml
+
+[admin]
+enabled = true
+port = 39218
+streamerMode = false

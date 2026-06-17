@@ -1,0 +1,56 @@
+// Shared compile setup for chzzkapi feature subprojects (actions, donations, subscriptions).
+
+
+
+repositories {
+
+    mavenCentral()
+
+    maven { url = 'https://maven.neoforged.net/releases' }
+
+}
+
+
+
+afterEvaluate {
+
+    def coreProject = rootProject.findProject(':core')
+
+    if (coreProject == null) {
+
+        return
+
+    }
+
+
+
+    dependencies {
+
+        compileOnly coreProject
+
+    }
+
+
+
+    tasks.withType(JavaCompile).configureEach {
+        dependsOn coreProject.tasks.named('compileJava')
+        classpath = coreProject.sourceSets.main.compileClasspath + classpath
+    }
+
+    tasks.named('compileTestJava', JavaCompile).configure {
+        dependsOn coreProject.tasks.named('compileJava')
+        classpath = coreProject.sourceSets.main.compileClasspath + classpath
+    }
+
+    tasks.named('test', Test).configure {
+
+        dependsOn coreProject.tasks.named('compileTestJava')
+
+        classpath = coreProject.sourceSets.test.runtimeClasspath + sourceSets.test.output + configurations.testRuntimeClasspath
+
+        testClassesDirs = sourceSets.test.output.classesDirs
+
+    }
+
+}
+

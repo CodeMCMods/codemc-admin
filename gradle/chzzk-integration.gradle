@@ -1,0 +1,115 @@
+// Integration / smoke test tasks (release JAR layout, Admin HTTP probes, Docker entrypoints).
+
+def jarRunDir = layout.projectDirectory.dir('run-jar')
+def jarModsDir = layout.projectDirectory.dir('run-jar/mods')
+def jarConfigDir = layout.projectDirectory.dir('run-jar/config/codemcchzzkapi')
+
+tasks.register('prepareJarTestConfig') {
+    group = 'chzzkapi'
+    description = 'Prepare run-jar/config/codemcchzzkapi for jarServerSmoke (release JAR integration)'
+    doLast {
+        def configDir = jarConfigDir.asFile
+        configDir.mkdirs()
+
+        def eula = new File(jarRunDir.asFile, 'eula.txt')
+        if (!eula.isFile()) {
+            eula.text = 'eula=true\n'
+            logger.lifecycle('Created run-jar/eula.txt (eula=true)')
+        }
+
+        def secretsSource = layout.projectDirectory.file('config/chzzkapi-secrets.properties').asFile
+        if (secretsSource.isFile()) {
+            def secretsTarget = new File(configDir, 'chzzkapi-secrets.properties')
+            secretsSource.withInputStream { input ->
+                secretsTarget.withOutputStream { output -> output << input }
+            }
+            logger.lifecycle('Synced secrets → run-jar/config/codemcchzzkapi/')
+        } else {
+            def testSecrets = project(':core').file('src/test/resources/chzzkapi-secrets.properties')
+            if (testSecrets.isFile()) {
+                def secretsTarget = new File(configDir, 'chzzkapi-secrets.properties')
+                testSecrets.withInputStream { input ->
+                    secretsTarget.withOutputStream { output -> output << input }
+                }
+                logger.lifecycle('Synced test secrets → run-jar/config/codemcchzzkapi/')
+            } else {
+                logger.warn('No secrets for jar smoke — copy config/chzzkapi-secrets.properties.example')
+            }
+        }
+
+        def serverToml = new File(configDir, 'chzzkapi-server.toml')
+        if (!serverToml.isFile()) {
+            def example = layout.projectDirectory.file('config/chzzkapi-server.toml.example').asFile
+            if (example.isFile()) {
+                example.withInputStream { input ->
+                    serverToml.withOutputStream { output -> output << input }
+                }
+                logger.lifecycle('Created run-jar/config/codemcchzzkapi/chzzkapi-server.toml from example')
+            }
+        }
+    }
+}
+
+tasks.register('syncReleaseMods') {
+    group = 'chzzkapi'
+    description = 'Copy built release JARs into run-jar/mods/ (no manual mods/ install)'
+    dependsOn ':bundle:bundleAssemble'
+    doLast {
+        def modsDir = jarModsDir.asFile
+        modsDir.mkdirs()
+        modsDir.listFiles()?.findAll { it.name.endsWith('.jar') }?.each { it.delete() }
+
+        def mc = rootProject.minecraft_version
+        def ver = rootProject.mod_version
+        def releaseJars = [
+                project(':core').layout.buildDirectory.file("libs/codemcchzzkapi-core-${mc}-neoforge.jar").get().asFile,
+                project(':actions').layout.buildDirectory.file("libs/codemcchzzkapi-actions-${mc}-neoforge-${ver}.jar").get().asFile,
+                project(':donations').layout.buildDirectory.file("libs/codemcchzzkapi-donations-${mc}-neoforge-${ver}.jar").get().asFile,
+                project(':subscriptions').layout.buildDirectory.file("libs/codemcchzzkapi-subscriptions-${mc}-neoforge-${ver}.jar").get().asFile
+        ]
+        releaseJars.each { jar ->
+            if (!jar.isFile()) {
+                throw new GradleException("Missing release JAR: ${jar.name} — run buildAllMods first")
+            }
+            copy {
+                from jar
+                into modsDir
+            }
+        }
+        logger.lifecycle("Synced ${releaseJars.size()} release JARs → run-jar/mods/")
+    }
+}
+
+tasks.register('testAdminHttp', Exec) {
+    group = 'verification'
+    description = 'Admin HTTP smoke against a running server (default http://127.0.0.1:39218)'
+    workingDir = layout.projectDirectory.asFile
+    commandLine 'node', layout.projectDirectory.file('tests/admin-smoke.mjs').asFile.absolutePath
+    onlyIf {
+        layout.projectDirectory.file('tests/admin-smoke.mjs').asFile.isFile()
+    }
+}
+
+tasks.register('integrationSmoke') {
+    group = 'verification'
+    description = 'Release JAR server smoke: sync JARs + runJarServerSmoke (game + Admin HTTP, auto-exit)'
+    dependsOn 'syncReleaseMods', 'prepareJarTestConfig', ':core:runJarServerSmoke'
+}
+
+// NeoForge run tasks are prefixed with "run" (e.g. runServerSmoke). Expose short aliases at root.
+afterEvaluate {
+    if (tasks.findByName('serverSmoke') == null) {
+        tasks.register('serverSmoke') {
+            group = 'chzzkapi'
+            description = 'Alias for :core:runServerSmoke'
+            dependsOn ':core:runServerSmoke'
+        }
+    }
+    if (tasks.findByName('jarServerSmoke') == null) {
+        tasks.register('jarServerSmoke') {
+            group = 'chzzkapi'
+            description = 'Alias for :core:runJarServerSmoke'
+            dependsOn ':core:runJarServerSmoke'
+        }
+    }
+}

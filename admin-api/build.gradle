@@ -1,0 +1,33 @@
+plugins {
+    id 'java-library'
+    id 'maven-publish'
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(25)
+
+dependencies {
+    api project(':embedded-http')
+    implementation 'com.google.code.gson:gson:2.10.1'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+tasks.named('jar', Jar).configure {
+    enabled = true
+}
+
+publishing {
+    publications {
+        maven(MavenPublication) {
+            groupId = 'dev.codemc'
+            artifactId = 'codemc-admin-api'
+            version = mod_version
+            from components.java
+        }
+    }
+    repositories {
+        mavenLocal()
+    }
+}

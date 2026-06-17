@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title data-i18n="ui.title">CodeMC Admin</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <header class="topbar">
+      <div class="topbar-brand" data-i18n="ui.brand">CodeMC Admin</div>
+      <nav id="suite-tabs" class="suite-tabs" aria-label="Suites"></nav>
+      <div id="topbar-status" class="topbar-status"></div>
+      <div class="topbar-actions">
+        <span id="topbar-dirty" class="dirty-badge hidden" data-i18n="ui.topbar.unsaved">저장 안 됨</span>
+        <button type="button" class="btn btn-sm primary hidden" id="apply-reload-btn" data-i18n="ui.topbar.applyNow">지금 적용</button>
+        <button type="button" class="btn btn-sm" id="start-tour-top" data-i18n="ui.topbar.tour">둘러보기</button>
+        <button type="button" class="btn btn-sm" id="open-settings" data-i18n="ui.topbar.settings">설정</button>
+      </div>
+    </header>
+
+    <main class="dashboard-main scroll-thin">
+      <div id="status-kpi" class="kpi-grid kpi-grid-wide kpi-clickable" data-tour="kpi" data-suite="chzzk"></div>
+
+      <div class="dashboard-grid">
+        <div id="plugin-dashboard" class="plugin-dashboard"></div>
+
+        <section class="dash-card card" id="tour-history" data-tour="history" data-suite="chzzk">
+          <div class="card-head">
+            <h2 data-i18n="ui.history.title">이벤트 기록</h2>
+            <div class="filters">
+              <select id="history-type">
+                <option value="all" data-i18n="ui.history.filter.all">전체</option>
+                <option value="donation" data-i18n="ui.history.filter.donation">후원</option>
+                <option value="subscription" data-i18n="ui.history.filter.subscription">구독</option>
+              </select>
+              <input id="history-search" type="search" placeholder="사용자 검색" data-i18n-placeholder="ui.history.searchPlaceholder">
+              <button type="button" class="btn btn-sm" id="history-refresh" data-i18n="ui.btn.refresh">새로고침</button>
+            </div>
+          </div>
+          <div class="card-body card-body-tall scroll-thin">
+            <div class="table-wrap table-sticky scroll-thin">
+              <table id="history-table" class="data-table data-table-compact">
+                <colgroup>
+                  <col class="col-time">
+                  <col class="col-type">
+                  <col class="col-user">
+                  <col class="col-detail">
+                  <col class="col-label">
+                  <col class="col-result">
+                </colgroup>
+                <thead>
+                  <tr>
+                    <th class="col-time" data-i18n="ui.table.time">시간</th>
+                    <th class="col-type" data-i18n="ui.table.type">유형</th>
+                    <th class="col-user" data-i18n="ui.table.user">사용자</th>
+                    <th class="col-detail" data-i18n="ui.table.detail">상세</th>
+                    <th class="col-label" data-i18n="ui.table.rule">규칙</th>
+                    <th class="col-result" data-i18n="ui.table.result">결과</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+            <div id="history-empty" class="empty-state empty-state-compact hidden">
+              <p data-i18n="ui.empty.history">아직 이벤트가 없습니다</p>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <details class="help-card card" id="tour-help">
+        <summary class="help-summary">
+          <span class="help-summary-title" data-i18n="ui.help.title">도움말</span>
+          <span class="help-summary-hint"></span>
+        </summary>
+        <div class="help-body">
+          <div class="help-toolbar">
+            <button type="button" class="btn btn-sm primary" id="start-tour" data-i18n="help.startTour">둘러보기 시작</button>
+          </div>
+          <div class="help-columns">
+          <div class="help-block">
+            <h3 data-i18n="help.quickStart.title">빠른 시작</h3>
+            <ol class="help-steps">
+              <li data-i18n="help.quickStart.step1">설정 → 로그인 시작으로 치지직 계정 연동</li>
+              <li data-i18n="help.quickStart.step2">후원·구독 규칙에서 추가 → 동작 선택 → 저장</li>
+              <li data-i18n="help.quickStart.step3">몹·디버프·버프가 필요하면 그룹 탭에서 편집</li>
+              <li data-i18n="help.quickStart.step4">변경 후 상단 지금 적용 (또는 게임에서 /chzzk reload)</li>
+            </ol>
+
+            <h3 data-i18n="help.saveApply.title">저장과 적용</h3>
+            <ul class="help-list">
+              <li data-i18n="help.saveApply.item1">저장 — 설정 파일에 기록 (게임에는 아직 반영 안 됨)</li>
+              <li data-i18n="help.saveApply.item2">지금 적용 — 서버 메모리에 로드 (실제 이벤트에 사용)</li>
+              <li data-i18n="help.saveApply.item3">저장만 하고 적용하지 않으면 상단 「지금 적용」 버튼이 표시됩니다</li>
+            </ul>
+
+            <h3 data-i18n="help.ruleEdit.title">규칙 편집</h3>
+            <ul class="help-list">
+              <li data-i18n="help.ruleEdit.item1">표에서 행을 클릭하면 편집 모달이 열립니다</li>
+              <li data-i18n="help.ruleEdit.item2">동작 드롭다운에서 명령·프리셋·그룹을 한 번에 선택</li>
+              <li data-i18n="help.ruleEdit.item3">명령만 선택했을 때 명령 입력란이 나타납니다</li>
+            </ul>
+          </div>
+
+          <div class="help-block">
+            <h3 data-i18n="help.matching.title">규칙 매칭</h3>
+            <ul class="help-list">
+              <li data-i18n="help.matching.item1">후원 — 금액이 최소 금액 이상인 규칙 중 가장 높은 구간 선택</li>
+              <li data-i18n="help.matching.item2">같은 금액 구간 규칙이 여러 개면 무작위 하나 실행</li>
+              <li data-i18n="help.matching.item3">구독 — 활성 규칙 중 무작위 하나 실행</li>
+              <li data-i18n="help.matching.item4">후원·구독 규칙은 금액·이름 순으로 자동 정렬됩니다</li>
+            </ul>
+
+            <h3 data-i18n="help.placeholders.title">명령 플레이스홀더</h3>
+            <div class="help-grid">
+              <div><code>{donor}</code> <span data-i18n="help.placeholder.donor">후원자 이름</span></div>
+              <div><code>{amount}</code> <span data-i18n="help.placeholder.amount">후원 금액 (원)</span></div>
+              <div><code>{subscriber}</code> <span data-i18n="help.placeholder.subscriber">구독자 이름</span></div>
+              <div><code>{message}</code> <span data-i18n="help.placeholder.message">후원 메시지</span></div>
+              <div><code>{x}{y}{z}</code> <span data-i18n="help.placeholder.coords">스트리머 좌표</span></div>
+            </div>
+            <p class="hint" data-i18n="help.placeholder.hint">슬래시(/) 없이 입력 · 줄바꿈 불가</p>
+
+            <h3 data-i18n="help.presets.title">내장 프리셋</h3>
+            <ul id="help-presets" class="help-list help-presets"></ul>
+          </div>
+        </div>
+      </details>
+    </main>
+
+    <footer class="site-footer">
+      <span data-i18n="ui.footer.copyright">© 2026 code0987. All rights reserved.</span>
+    </footer>
+  </div>
+
+  <!-- 편집 모달 -->
+  <div id="modal-backdrop" class="modal-backdrop hidden" aria-hidden="true"></div>
+  <div id="edit-modal" class="edit-modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-header">
+      <h2 id="modal-title" data-i18n="modal.edit">편집</h2>
+      <button type="button" class="btn icon-btn" id="modal-close" aria-label="닫기" data-i18n-aria="ui.aria.close">×</button>
+    </div>
+    <div id="modal-body" class="modal-body scroll-thin"></div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-sm danger" id="modal-delete" data-i18n="modal.delete">삭제</button>
+      <div class="modal-footer-right">
+        <button type="button" class="btn" id="modal-cancel" data-i18n="modal.cancel">취소</button>
+        <button type="button" class="btn primary" id="modal-apply" data-i18n="modal.save">저장</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 설정 모달 -->
+  <div id="settings-backdrop" class="modal-backdrop hidden" aria-hidden="true"></div>
+  <div id="settings-modal" class="edit-modal edit-modal-wide settings-modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-header">
+      <h2 data-i18n="settings.title">설정</h2>
+      <button type="button" class="btn icon-btn" id="settings-close" aria-label="닫기" data-i18n-aria="ui.aria.close">×</button>
+    </div>
+    <div class="modal-body scroll-thin">
+      <div id="settings-status-strip" class="settings-status-strip" aria-label="연결 상태" data-i18n-aria="settings.status.aria"></div>
+
+      <section class="settings-panel settings-panel-general">
+        <h3 data-i18n="settings.general.title">일반</h3>
+        <div class="field">
+          <label for="settings-locale" data-i18n="settings.locale">언어</label>
+          <select id="settings-locale">
+            <option value="ko_kr" data-i18n="locale.ko_kr">한국어</option>
+            <option value="en_us" data-i18n="locale.en_us">English</option>
+          </select>
+          <p class="hint settings-hint" data-i18n="settings.locale.hint">관리 화면에 표시할 언어를 선택합니다.</p>
+        </div>
+        <div class="settings-toggle-group">
+          <div class="field field-toggle">
+            <label class="toggle" for="settings-streamer-mode">
+              <span class="toggle-text" data-i18n="settings.streamerMode">스트리머 모드</span>
+              <input id="settings-streamer-mode" type="checkbox" class="toggle-input">
+              <span class="toggle-switch" aria-hidden="true"></span>
+            </label>
+          </div>
+          <p class="hint settings-hint" data-i18n="settings.streamerMode.hint">방송 중 관리 화면을 띄울 때 채널 ID, 누적 후원, 이벤트 기록 등 민감한 정보를 메인 화면에서 숨깁니다.</p>
+        </div>
+        <div class="field field-with-unit">
+          <label for="settings-history-max" data-i18n="settings.historyMax">이벤트 기록 최대</label>
+          <div class="unit-input-wrap">
+            <input id="settings-history-max" type="number" min="50" value="500">
+            <span class="unit-suffix" data-i18n="settings.unit.count">개</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="settings-panel settings-panel-chzzk">
+        <h3 data-i18n="settings.chzzk.title">치지직 연동</h3>
+        <div class="field">
+          <label for="settings-channel-id" data-i18n="settings.channelId">채널 ID</label>
+          <input id="settings-channel-id" type="text" placeholder="치지직 로그인 시 자동 입력" data-i18n-placeholder="settings.channelId.placeholder">
+        </div>
+        <div class="settings-toggle-group">
+          <div class="field field-toggle">
+            <label class="toggle" for="settings-auto-connect">
+              <span class="toggle-text" data-i18n="settings.autoConnect">서버 켤 때 자동으로 치지직 연결</span>
+              <input id="settings-auto-connect" type="checkbox" class="toggle-input">
+              <span class="toggle-switch" aria-hidden="true"></span>
+            </label>
+          </div>
+        </div>
+        <div class="settings-panel-note">
+          <p class="hint" data-i18n="settings.chzzk.hint">후원·구독 알림을 받으려면 치지직 로그인이 필요합니다.</p>
+        </div>
+        <div class="btn-row settings-oauth-actions">
+          <button type="button" class="btn primary" id="oauth-begin" data-i18n="settings.oauth.begin">로그인 시작</button>
+          <button type="button" class="btn btn-text-danger" id="oauth-logout" data-i18n="settings.oauth.logout">로그아웃</button>
+        </div>
+        <p id="oauth-url" class="oauth-msg hidden"></p>
+      </section>
+
+      <div id="settings-plugin-sections"></div>
+
+      <section class="settings-panel settings-panel-status">
+        <h3 data-i18n="settings.system.title">시스템 상태</h3>
+        <div id="status-detail" class="settings-status-grid"></div>
+      </section>
+    </div>
+    <div class="modal-footer">
+      <span class="hint settings-footer-hint" data-i18n="settings.footer.hint">설정은 즉시 저장됩니다</span>
+      <div class="modal-footer-right">
+        <button type="button" class="btn" id="settings-cancel" data-i18n="ui.btn.close">닫기</button>
+        <button type="button" class="btn primary" id="settings-save" data-i18n="settings.save">설정 저장</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- 둘러보기 -->
+  <div id="tour-overlay" class="tour-overlay hidden" aria-hidden="true">
+    <div id="tour-backdrop" class="tour-backdrop"></div>
+    <div id="tour-ring" class="tour-ring hidden"></div>
+    <div id="tour-card" class="tour-card" role="dialog" aria-modal="true" aria-labelledby="tour-title">
+      <div class="tour-card-head">
+        <span id="tour-progress" class="tour-progress">1 / 20</span>
+        <button type="button" class="btn icon-btn tour-close" id="tour-close" aria-label="둘러보기 닫기" data-i18n-aria="ui.aria.tourClose">×</button>
+      </div>
+      <h3 id="tour-title" class="tour-title">제목</h3>
+      <p id="tour-body" class="tour-body"></p>
+      <p id="tour-wait-hint" class="tour-wait-hint hidden" data-i18n="tour.interactHint.default">↑ 표시된 요소를 클릭하세요</p>
+      <div class="tour-actions">
+        <button type="button" class="btn btn-sm" id="tour-skip" data-i18n="tour.skip">건너뛰기</button>
+        <div class="tour-actions-right">
+          <button type="button" class="btn btn-sm" id="tour-prev" data-i18n="tour.prev">이전</button>
+          <button type="button" class="btn btn-sm primary" id="tour-next" data-i18n="tour.next">다음</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/i18n.js"></script>
+  <script type="module" src="/shell.js"></script>
+</body>
+</html>

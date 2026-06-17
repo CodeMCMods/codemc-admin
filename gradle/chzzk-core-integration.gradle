@@ -1,0 +1,169 @@
+// Standalone chzzk-core integration / smoke tasks.
+
+def resolveAuthServerRoot() {
+    def fromProp = findProperty('chzzkAuthServerRoot')?.toString()?.trim()
+    if (fromProp) {
+        return file(fromProp)
+    }
+    def fromEnv = System.getenv('CHZZK_AUTH_SERVER_ROOT')?.trim()
+    if (fromEnv) {
+        return file(fromEnv)
+    }
+    return layout.projectDirectory.dir('../chzzk-auth-server').asFile
+}
+
+def jarRunDir = layout.projectDirectory.dir('run-jar')
+def jarConfigDir = layout.projectDirectory.dir('run-jar/config/codemcchzzkapi')
+
+tasks.register('prepareJarTestConfig') {
+    group = 'chzzkapi'
+    description = 'Prepare run-jar/config/codemcchzzkapi for jarServerSmoke'
+    doLast {
+        def configDir = jarConfigDir.asFile
+        configDir.mkdirs()
+
+        def eula = new File(jarRunDir.asFile, 'eula.txt')
+        if (!eula.isFile()) {
+            eula.text = 'eula=true\n'
+        }
+
+        def secretsSource = layout.projectDirectory.file('config/chzzkapi-secrets.properties').asFile
+        if (secretsSource.isFile()) {
+            def secretsTarget = new File(configDir, 'chzzkapi-secrets.properties')
+            secretsSource.withInputStream { input ->
+                secretsTarget.withOutputStream { output -> output << input }
+            }
+        } else {
+            def testSecrets = file('src/test/resources/chzzkapi-secrets.properties')
+            if (testSecrets.isFile()) {
+                def secretsTarget = new File(configDir, 'chzzkapi-secrets.properties')
+                testSecrets.withInputStream { input ->
+                    secretsTarget.withOutputStream { output -> output << input }
+                }
+            }
+        }
+
+        def serverToml = new File(configDir, 'chzzkapi-server.toml')
+        if (!serverToml.isFile()) {
+            def example = layout.projectDirectory.file('config/chzzkapi-server.toml.example').asFile
+            if (example.isFile()) {
+                example.withInputStream { input ->
+                    serverToml.withOutputStream { output -> output << input }
+                }
+            }
+        }
+    }
+}
+
+tasks.register('syncDevMods') {
+    group = 'chzzkapi'
+    description = 'Copy sibling feature mod JARs into run/mods (CHZZK_DEV_MODS_DIR or ../chzzk-*/build/libs)'
+    doLast {
+        def modsDir = layout.projectDirectory.dir('run/mods').asFile
+        modsDir.mkdirs()
+
+        def envDir = System.getenv('CHZZK_DEV_MODS_DIR')
+        def sources = []
+        if (envDir) {
+            sources << file(envDir)
+        } else {
+            ['../chzzk-actions', '../chzzk-donations', '../chzzk-subscriptions'].each { rel ->
+                def libs = layout.projectDirectory.dir("${rel}/build/libs").asFile
+                if (libs.isDirectory()) {
+                    sources << libs
+                }
+            }
+        }
+
+        def copied = 0
+        sources.each { dir ->
+            dir.listFiles()?.findAll { it.name.endsWith('.jar') && !it.name.contains('-dev') }?.each { jar ->
+                copy {
+                    from jar
+                    into modsDir
+                }
+                copied++
+            }
+        }
+        logger.lifecycle("syncDevMods: copied ${copied} JAR(s) → run/mods/")
+    }
+}
+
+tasks.register('prepareAuthBrokerEnv') {
+    group = 'chzzkapi'
+    description = 'Write chzzk-auth-server/.env from config/chzzkapi-central-auth.properties'
+    doLast {
+        def propsFile = layout.projectDirectory.file('config/chzzkapi-central-auth.properties').asFile
+        if (!propsFile.isFile()) {
+            throw new GradleException('Missing config/chzzkapi-central-auth.properties')
+        }
+        def props = new Properties()
+        propsFile.withInputStream { props.load(it) }
+        def authRoot = resolveAuthServerRoot()
+        if (!authRoot.isDirectory()) {
+            throw new GradleException("Auth server repo not found: ${authRoot.absolutePath} (set CHZZK_AUTH_SERVER_ROOT)")
+        }
+        def envFile = new File(authRoot, '.env')
+        envFile.text = """CHZZK_CLIENT_ID=${props.getProperty('clientId', '').trim()}
+CHZZK_CLIENT_SECRET=${props.getProperty('clientSecret', '').trim()}
+CHZZK_REDIRECT_URI=${props.getProperty('redirectUri', 'https://chzzkapi.code0987.me/minecraft/chzzk/callback').trim()}
+PORT=${props.getProperty('port', '8080').trim()}
+"""
+        logger.lifecycle("Wrote ${envFile.absolutePath} from config/chzzkapi-central-auth.properties")
+    }
+}
+
+tasks.register('prepareDevConfig') {
+    group = 'chzzkapi'
+    description = 'Copy secrets and server.toml example into run/config/codemcchzzkapi'
+    doLast {
+        def runConfigDir = new File(layout.projectDirectory.dir('run/config').asFile, 'codemcchzzkapi')
+        runConfigDir.mkdirs()
+
+        def secretsSource = layout.projectDirectory.file('config/chzzkapi-secrets.properties').asFile
+        if (secretsSource.isFile()) {
+            def secretsTarget = new File(runConfigDir, 'chzzkapi-secrets.properties')
+            secretsSource.withInputStream { input ->
+                secretsTarget.withOutputStream { output -> output << input }
+            }
+        }
+
+        def serverToml = new File(runConfigDir, 'chzzkapi-server.toml')
+        if (!serverToml.isFile()) {
+            def example = layout.projectDirectory.file('config/chzzkapi-server.toml.example').asFile
+            if (example.isFile()) {
+                example.withInputStream { input ->
+                    serverToml.withOutputStream { output -> output << input }
+                }
+            }
+        }
+    }
+}
+
+tasks.register('authServerUp', Exec) {
+    group = 'chzzkapi'
+    description = 'Start central OAuth broker via Docker Compose (chzzk-auth-server repo)'
+    dependsOn 'prepareAuthBrokerEnv'
+    def authRoot = resolveAuthServerRoot()
+    workingDir authRoot
+    doFirst {
+        if (!workingDir.isDirectory()) {
+            throw new GradleException("Auth server repo not found: ${workingDir.absolutePath} (set CHZZK_AUTH_SERVER_ROOT)")
+        }
+    }
+    commandLine 'docker', 'compose', 'up', '-d', '--build'
+}
+
+tasks.register('authServerDown', Exec) {
+    group = 'chzzkapi'
+    description = 'Stop central OAuth broker containers (chzzk-auth-server repo)'
+    def authRoot = resolveAuthServerRoot()
+    workingDir authRoot
+    commandLine 'docker', 'compose', 'down'
+}
+
+tasks.register('dockerCoreTest', Exec) {
+    group = 'chzzkapi'
+    description = 'Run tests inside Docker'
+    commandLine 'docker', 'compose', '-f', 'tests/docker/docker-compose.dev.yml', 'run', '--rm', 'core-test'
+}

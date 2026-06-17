@@ -1,0 +1,112 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.gradle.userdev' version '7.1.36'
+    id 'com.gradleup.shadow' version '9.4.2'
+    id 'maven-publish'
+}
+
+base {
+    archivesName = "${artifact_prefix}-${minecraft_version}-neoforge"
+}
+
+apply from: rootProject.file('gradle/codemc-neoforge-mod.gradle')
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(25)
+
+def webRoot = findProperty('chzzkWebRoot')?.toString()
+        ?: System.getenv('CHZZK_WEB_ROOT')
+        ?: layout.projectDirectory.dir('../web').asFile.absolutePath
+
+tasks.register('syncAdminAssets', Copy) {
+    group = 'codemc'
+    description = 'Copy Admin shell UI from web repo (packages/shell only)'
+    def shellDir = file("${webRoot}/packages/shell")
+    onlyIf { shellDir.isDirectory() }
+    doFirst {
+        logger.lifecycle("syncAdminAssets from ${webRoot}")
+    }
+    from(shellDir) {
+        into 'assets/chzzkapi/admin'
+    }
+    into layout.projectDirectory.dir('src/main/resources')
+}
+
+tasks.named('processResources', ProcessResources).configure {
+    dependsOn tasks.named('syncAdminAssets')
+}
+
+runs {
+    configureEach {
+        workingDirectory = layout.projectDirectory.dir('run')
+        systemProperty 'forge.logging.console.level', 'debug'
+        modSource sourceSets.main
+    }
+    server {
+        argument '--nogui'
+    }
+}
+
+configurations {
+    shade
+    implementation.extendsFrom shade
+}
+
+dependencies {
+    api "net.neoforged:neoforge:${neo_version}"
+    implementation project(':admin-api')
+    implementation project(':embedded-http')
+    shade 'com.electronwill.night-config:toml:3.6.7'
+    shade 'com.google.code.gson:gson:2.10.1'
+    shade 'org.eclipse.jetty:jetty-server:12.0.9'
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+tasks.named('test', Test).configure {
+    useJUnitPlatform()
+}
+
+shadowJar {
+    archiveVersion.set('')
+    configurations = [project.configurations.shade]
+    mergeServiceFiles()
+    relocate 'com.google.gson', 'codemc.admin.shaded.gson'
+    relocate 'com.electronwill.nightconfig', 'codemc.admin.shaded.nightconfig'
+    relocate 'org.eclipse.jetty', 'codemc.admin.shaded.jetty'
+    exclude 'META-INF/versions/**/module-info.class'
+}
+
+tasks.named('jar', Jar).configure {
+    enabled = false
+}
+
+tasks.named('assemble').configure {
+    dependsOn shadowJar
+}
+
+tasks.register('adminDev', Exec) {
+    group = 'codemc'
+    description = 'Run Admin Web UI dev server from web repo'
+    def webServer = file("${webRoot}/admin-dev/server.mjs")
+    workingDir = file(webRoot)
+    commandLine 'node', webServer.absolutePath
+    onlyIf { webServer.isFile() }
+}
+
+publishing {
+    publications {
+        shadow(MavenPublication) {
+            groupId = 'dev.codemc'
+            artifactId = 'codemc-admin'
+            version = mod_version
+            artifact(tasks.named('shadowJar', com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar))
+        }
+    }
+    repositories {
+        mavenLocal()
+    }
+}
